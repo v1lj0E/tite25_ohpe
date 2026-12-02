@@ -4,22 +4,31 @@ import random
 from PySide6.QtWidgets import QApplication, QGraphicsView, QGraphicsScene, QMenu
 from PySide6.QtGui import QPainter, QPen, QBrush, QFont
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QElapsedTimer
 
 # vakiot
 CELL_SIZE = 20
 GRID_WIDTH = 20
 GRID_HEIGHT = 15
+TICK_MS = 150
+FRAME_MS = 16
 
 class SnakeGame(QGraphicsView):
     def __init__(self):
         super().__init__()
 
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.update_game)
+
+        self.frame_timer = QTimer(self)
+        self.frame_timer.timeout.connect(self.print_game)
+
+        self.tick_clock = QElapsedTimer()
+        self.prev_snake = []
+
         self.setScene(QGraphicsScene(self))
         self.setRenderHint(QPainter.Antialiasing)
         self.setSceneRect(0, 0, CELL_SIZE * GRID_WIDTH, CELL_SIZE * GRID_HEIGHT)
-
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.update_game)
         
         # starting game by button
         self.game_started = False
@@ -53,6 +62,7 @@ class SnakeGame(QGraphicsView):
                 self.direction = key
             elif key == Qt.Key_Down and self.direction != Qt.Key_Up:
                 self.direction = key
+
     def update_game(self):
         head_x, head_y = self.snake[0]
 
@@ -67,27 +77,35 @@ class SnakeGame(QGraphicsView):
 
         if new_head in self.snake or not (0 <= new_head[0] < GRID_WIDTH) or not (0 <= new_head[1] < GRID_HEIGHT):
             self.timer.stop()
+            self.frame_timer.stop()
             return
 
+        self.prev_snake = list(self.snake)
         self.snake.insert(0, new_head)
-        
         self.snake.pop()
+
         if new_head == self.food:
             self.food = self.spawn_food()
 
-        self.print_game()
-
-        return
+        self.tick_clock.restart()
 
     def print_game(self):
         self.scene().clear()
 
-        for segment in self.snake:
-            x, y = segment
-            self.scene().addRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE, QPen(Qt.green), QBrush(Qt.green))
+        t = min(self.tick_clock.elapsed() / TICK_MS, 1.0)
+
+        for i, (x, y) in enumerate(self.snake):
+            # edellinen paikka: sama indeksi vanhassa käärmeessä,
+            # tai viimeinen segmentti jos käärme kasvoi
+            px, py = self.prev_snake[min(i, len(self.prev_snake) - 1)]
+            draw_x = (px + (x - px) * t) * CELL_SIZE
+            draw_y = (py + (y - py) * t) * CELL_SIZE
+            self.scene().addRect(draw_x, draw_y, CELL_SIZE, CELL_SIZE,
+                                 QPen(Qt.green), QBrush(Qt.green))
 
         fx, fy = self.food
-        self.scene().addRect(fx * CELL_SIZE, fy * CELL_SIZE, CELL_SIZE, CELL_SIZE, QPen(Qt.red), QBrush(Qt.red))
+        self.scene().addRect(fx * CELL_SIZE, fy * CELL_SIZE, CELL_SIZE, CELL_SIZE,
+                             QPen(Qt.red), QBrush(Qt.red))
 
     def spawn_food(self):
         while True:
@@ -99,8 +117,11 @@ class SnakeGame(QGraphicsView):
     def start_game(self):
         self.direction = Qt.Key_Right
         self.snake = [(5, 5), (5, 6), (5, 7)]
+        self.prev_snake = list(self.snake)
         self.food = self.spawn_food()
-        self.timer.start(300)
+        self.timer.start(TICK_MS)
+        self.frame_timer.start(FRAME_MS)
+        self.tick_clock.start()
 
 def main():
     app = QApplication(sys.argv)
