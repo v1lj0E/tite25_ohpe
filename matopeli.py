@@ -117,7 +117,7 @@ class SnakeGame(QGraphicsView):
         self.scene().addText(f"Score: {self.score}", QFont("Arial", 12))
         if self.score == self.level_limit:
             self.level_limit += 5
-            self.timer_delay *= 0.9
+            self.timer_delay = max(1, int(self.timer_delay * 0.9))
             self.timer.setInterval(self.timer_delay)
 
     def spawn_food(self):
