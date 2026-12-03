@@ -23,6 +23,7 @@ class SnakeGame(QGraphicsView):
         
         # starting game by button
         self.game_started = False
+        self.game_over = False
         self.setFocusPolicy(Qt.StrongFocus)
         self.init_screen()
 
@@ -35,6 +36,14 @@ class SnakeGame(QGraphicsView):
         start_text.setPos(text_x, text_y)
 
     def keyPressEvent(self, event):
+        key = event.key()
+        if self.game_over:
+            if key not in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down):
+                self.scene().clear()
+                self.start_game()
+            event.accept()
+            return
+
         if not self.game_started:
             self.game_started = True
             self.scene().clear()
@@ -42,7 +51,6 @@ class SnakeGame(QGraphicsView):
             event.accept()
             return
 
-        key = event.key()
         if key in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down):
             # päivitetään suunta vain jos se ei ole vastakkainen valitulle suunnalle
             if key == Qt.Key_Left and self.direction != Qt.Key_Right:
@@ -68,11 +76,15 @@ class SnakeGame(QGraphicsView):
 
         if new_head in self.snake or not (0 <= new_head[0] < GRID_WIDTH) or not (0 <= new_head[1] < GRID_HEIGHT):
             self.timer.stop()
-                # Game over text
-            game_over_text = self.scene().addText("Game Over", QFont("Arial", 24))
-            text_width = game_over_text.boundingRect().width()
-            text_x = (self.width() - text_width) / 2
-            game_over_text.setPos(text_x, GRID_HEIGHT * CELL_SIZE / 2)
+            self.game_over = True
+            game_over_text = self.scene().addText(
+                "Game Over\nPress any key to start a new game",
+                QFont("Arial", 18),
+            )
+            text_rect = game_over_text.boundingRect()
+            text_x = (GRID_WIDTH * CELL_SIZE - text_rect.width()) / 2
+            text_y = (GRID_HEIGHT * CELL_SIZE - text_rect.height()) / 2
+            game_over_text.setPos(text_x, text_y)
             return
 
         self.snake.insert(0, new_head)
@@ -105,6 +117,7 @@ class SnakeGame(QGraphicsView):
                 return x, y
         
     def start_game(self):
+        self.game_over = False
         self.direction = Qt.Key_Right
         self.snake = [(5, 5), (5, 6), (5, 7)]
         self.food = self.spawn_food()
