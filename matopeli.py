@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt, QTimer
 CELL_SIZE = 20
 GRID_WIDTH = 20
 GRID_HEIGHT = 15
+FOOD_COUNT = 3
 
 class SnakeGame(QGraphicsView):
     def __init__(self):
@@ -92,10 +93,11 @@ class SnakeGame(QGraphicsView):
         self.snake.insert(0, new_head)
         
        
-        if new_head == self.food:
+        if new_head in self.foods:
             winsound.Beep(880, 150)
             self.score += 1
-            self.food = self.spawn_food()
+            self.foods.remove(new_head)
+            self.foods.append(self.spawn_food())
         else:
             self.snake.pop()
     
@@ -110,8 +112,8 @@ class SnakeGame(QGraphicsView):
             x, y = segment
             self.scene().addRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE, QPen(Qt.green), QBrush(Qt.green))
 
-        fx, fy = self.food
-        self.scene().addRect(fx * CELL_SIZE, fy * CELL_SIZE, CELL_SIZE, CELL_SIZE, QPen(Qt.red), QBrush(Qt.red))
+        for fx, fy in self.foods:
+            self.scene().addRect(fx * CELL_SIZE, fy * CELL_SIZE, CELL_SIZE, CELL_SIZE, QPen(Qt.red), QBrush(Qt.red))
         self.scene().addText(f"Score: {self.score}", QFont("Arial", 12))
         if self.score == self.level_limit:
             self.level_limit += 5
@@ -122,14 +124,16 @@ class SnakeGame(QGraphicsView):
         while True:
             x = random.randint(0, GRID_WIDTH - 1)
             y = random.randint(0, GRID_HEIGHT - 1)
-            if (x, y) not in self.snake:
+            if (x, y) not in self.snake and (x, y) not in self.foods:
                 return x, y
         
     def start_game(self):
         self.game_over = False
         self.direction = Qt.Key_Right
         self.snake = [(5, 5), (5, 6), (5, 7)]
-        self.food = self.spawn_food()
+        self.foods = []
+        for _ in range(FOOD_COUNT):
+            self.foods.append(self.spawn_food())
         self.score = 0
         self.level_limit = 5
         self.timer_delay = 300
